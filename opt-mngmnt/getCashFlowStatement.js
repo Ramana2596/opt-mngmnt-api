@@ -1,55 +1,57 @@
-// getIncomeStatementInfo.js
-// Purpose: fetch Income Statement
+// getCashFlowStatement.js
+// Purpose: Fetch Cash Flow Statement up to a period (read-only)
+// Std API Format - Parameter & datatype check, SP status passthrough, response
+
 const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-
-// Route: Handle POST request
-router.post('/getCashFlowStatement', async (req, res) => {
+// Route: GET 
+router.get('/getCashFlowStatement', async (req, res) => {
   try {
-    // Extract parameters from payload
-    const { gameId, gameBatch, gameTeam, productionMonth } = req.body.params || {};
+    const { gameId, gameBatch, gameTeam, productionMonth } = req.query;
 
     // Validate mandatory parameters
     if (!gameId || !gameBatch || !gameTeam) {
-      return res.status(400).json({
-        success: false,
-        code: -1,
-        message: "Missing Parameter",
-      });
+      return res.status(400).send('Missing Parameter');
     }
 
-    // Create request 
+    // Validate parameter types
+    if (!Number.isInteger(Number(gameBatch))) {
+      return res.status(400).send('Invalid Parameter');
+    }
+
+    // Optional end date (UI sends YYYY-MM-DD; ISO string trimmed to the date part)
+    const monthStr = productionMonth ? String(productionMonth).split('T')[0] : null;
+
     const request = new sql.Request();
 
-    // Map Parameters and datatypes SP Vs frontend
-      request.input('Game_Id', sql.NVarChar(20), gameId);
-      request.input('Game_Batch', sql.Int, Number(gameBatch));
-      request.input('Game_Team', sql.NVarChar(10), gameTeam);
-      request.input(
-          'Production_Month', sql.Date,
-          productionMonth ? String(productionMonth).split('T')[0] : null
-      );
+    request.input('Game_Id', sql.NVarChar(20), gameId);
+    request.input('Game_Batch', sql.Int, Number(gameBatch));
+    request.input('Game_Team', sql.NVarChar(10), gameTeam);
+    request.input('Production_Month', sql.Date, monthStr);
 
-    // Output Message
-    request.output('Out_Message',sql.NVarChar(200));
+    request.output('SucValue', sql.Int);
+    request.output('Out_Message', sql.NVarChar(200));
 
-    // Execute stored procedure
     const result = await request.execute('UI_CF_Statement_Dynamic');
 
-    // Extract SP return values
-    const code = result.returnValue ?? 0;
-    const message = result?.output?.Out_Message ?? '';
+    // Extract SP results:  SucValue: 0 , 1 , -1 and missing sucValue  = -1
+    const SucValue = result.output?.SucValue ?? -1;
+    const Out_Message = result.output?.Out_Message ?? '';
     const data = result.recordset || [];
 
-    // Successful execution response
-    res.json({ success: true, code, message, data });
-
+    // HTTP 200: SP finished; front-end decides from SucValue
+    res.json({ data, SucValue, Out_Message });
   } catch (err) {
-    // DB / system error during SP execution
-    console.error('SQL Error:', err);
-    res.status(500).json({ success: false, code: -1, message: err.message });
+    // Generic for users and Tech errors for Log purpose
+    console.error('getCashFlowStatement failed:', {
+      number: err.number,
+      message: err.message,
+      procName: err.procName,
+      lineNumber: err.lineNumber,
+    });
+    res.status(500).send('Internal Server Error');
   }
 });
 
