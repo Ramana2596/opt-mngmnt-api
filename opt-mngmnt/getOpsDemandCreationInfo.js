@@ -5,8 +5,7 @@ const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-
-// Route: Handle POST request 
+// Route: Handle GET request 
 router.get('/getOpsDemandCreationInfo', async (req, res) => {
   try {
     // Extract parameters from payload
