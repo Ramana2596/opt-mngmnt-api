@@ -1,49 +1,60 @@
-// getSalesInfo.js
-// Purpose: Sales Record Info
+/**
+ * API Name: getSalesInfo
+ * Purpose: Fetch Sales Record Information.
+ * Method: GET
+ * Response: Plain Array
+ */
 
 const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-router.post('/getSalesInfo', async (req, res) => {
-  try {
-    // Extract parameters from payload
-    const { gameId, gameBatch, gameTeam, productionMonth } = req.body.params || {};
+// Fetch Sales Record Information.
+router.get('/getSalesInfo', async (req, res) => {
+    try {
+        // Extract parameters from query string.
+        const {
+            gameId,
+            gameBatch,
+            gameTeam,
+            productionMonth
+        } = req.query || {};
 
-    // Validate mandatory parameters
-    if (!gameId || !gameBatch || !gameTeam) {
-      return res.status(400).json({
-        success: false,
-        code: -1,
-        message: "Missing Parameter",
-      });
+        // Validate mandatory parameters.
+        if (!gameId || !gameBatch || !gameTeam) {
+            return res.status(400).send('Missing Parameter');
+        }
+
+        // Validate numeric parameter.
+        if (!Number.isInteger(Number(gameBatch))) {
+            return res.status(400).send('Invalid Parameter');
+        }
+
+        // Prepare optional production month.
+        const month = productionMonth
+            ? productionMonth.split('T')[0]
+            : null;
+
+        // Create SQL request.
+        const request = new sql.Request();
+
+        // Map parameters to Stored Procedure datatypes.
+        request.input('Game_Id', sql.NVarChar(20), gameId);
+        request.input('Game_Batch', sql.Int, Number(gameBatch));
+        request.input('Game_Team', sql.NVarChar(10), gameTeam);
+        request.input('Production_Month', sql.Date, month);
+
+        // Execute Stored Procedure & Return plain array.
+        const result = await request.execute('UI_Sales_Record_Info');
+        return res.json(result.recordset || []);
+
+    } catch (err) {
+        // Detailed error for server-side troubleshooting.
+        console.error('getSalesInfo failed:', err);
+
+        // Generic error for the user.
+        return res.status(500).send('Internal Server Error');
     }
-
-    // Create request
-    const request = new sql.Request();
-
-    // Map Parameters and datatypes SP Vs frontend
-    request.input('Game_Id', sql.NVarChar(20), gameId);
-    request.input('Game_Batch', sql.Int, Number(gameBatch));
-    request.input('Game_Team', sql.NVarChar(10), gameTeam);
-    request.input('Production_Month', sql.Date, productionMonth ? new Date(productionMonth) : null);
-
-    // Execute stored procedure
-    const result = await request.execute('UI_Sales_Record_Info');
-
-    // Extract SP return values
-    const code = result.returnValue ?? 0;
-    const message = result?.output?.Out_Message ?? '';
-    const data = result.recordset || [];
-
-    // Successful execution response
-    res.json({ success: true, code, message, data });
-
-  } catch (err) {
-    // DB / system error during SP execution
-    console.error('SQL Error:', err);
-    res.status(500).json({ success: false, code: -1, message: err.message });
-  }
 });
 
 module.exports = router;
