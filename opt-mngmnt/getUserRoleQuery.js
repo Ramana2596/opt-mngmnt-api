@@ -37,6 +37,10 @@ router.get("/getUserRoleQuery", async (req, res) => {
     // Execute stored procedure
     const result = await request.execute("UI_User_Role_Query");
 
+// Debug SP output
+console.log("SP Output:", result.output);
+console.log("SP Recordset:", result.recordset);
+
     const sucValue = result.output?.SucValue ?? -1;
 
     // Return response
