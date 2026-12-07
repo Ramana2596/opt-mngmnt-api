@@ -1,68 +1,62 @@
-// getUserRoleQuery.js
 
-// Standardized: returnValue (from @SucValue), Message, Data
+// File: getUserRoleQuery.js
+// Purpose: Fetch User Role information.
+// Std API Format: GET | Type B | Returns status and recordset.
 
-const express = require('express');
-const sql = require('mssql');
-//const dbConfig = require('../dbConfig');
-
+const express = require("express");
+const sql = require("mssql");
 const router = express.Router();
 
-//sql.connect(dbConfig).then(() => {
+// Route: GET /api/getUserRoleQuery
+router.get("/getUserRoleQuery", async (req, res) => {
+  try {
+    const { gameId, userId, pfId, cmdLine } = req.query;
 
-    router.post('/getUserRoleQuery', async (req, res) => {
-        try {
-            const { gameId, userId, pfId, cmdLine } = req.body;
+    // Check mandatory parameters
+    if (!gameId || !cmdLine) {
+      return res.status(400).json({
+        success: false,
+        sucValue: 1,
+        message: "Missing Parameter",
+        data: [],
+      });
+    }
 
-            if (!gameId || !cmdLine) {
-                return res.status(400).json({
-                    returnValue: 400,
-                    Message: "Missing Parameters",
-                    Data: []
-                });
-            }
+    const request = new sql.Request();
 
-            const request = new sql.Request();
+    // Map query params to SQL inputs
+    request.input("Game_Id", sql.NVarChar(20), gameId);
+    request.input("User_Id", sql.Int, userId ? Number(userId) : null);
+    request.input("PF_Id", sql.Int, pfId ? Number(pfId) : null);
+    request.input("CMD_Line", sql.NVarChar(50), cmdLine);
 
-            // SP Inputs 
-            request.input('Game_Id', sql.NVarChar(20), gameId);
-            request.input('User_Id', sql.Int, userId ? Number(userId) : null);
-            request.input('PF_Id', sql.Int, pfId ? Number(pfId) : null);
-            request.input('CMD_Line', sql.NVarChar(50), cmdLine);
+    // Define SP output parameters
+    request.output("SucValue", sql.Int);
+    request.output("Out_Message", sql.NVarChar(200));
 
-            // Define Output Parameters (ignored if not used in SP )
-            request.output('Out_Message', sql.NVarChar(200));
-            request.output('SucValue', sql.Int);
+    // Execute stored procedure
+    const result = await request.execute("UI_User_Role_Query");
 
-            // Execute SP
-            const result = await request.execute('UI_User_Role_Query');
+    const sucValue = result.output?.SucValue ?? -1;
 
-            // --- REPORT SP RESULTS
-            // Prioritize @SucValue over standard returnValue
-            const finalReturn = (result.output?.SucValue !==
-                undefined && result.output?.SucValue !== null)
-                ? result.output.SucValue
-                : (result.returnValue ?? 0);
-
-            res.json({
-                returnValue: finalReturn,
-                Message: result.output?.Out_Message || "",
-                Data: result.recordset || []
-            });
-
-        } catch (err) {
-            console.error('System Error:', err);
-
-            res.status(500).json({
-                returnValue: err.number || 500,
-                Message: err.message || "Internal Server Error",
-                Data: []
-            });
-        }
+    // Return response
+    return res.json({
+      success: sucValue === 0,
+      sucValue,
+      message: result.output?.Out_Message || "",
+      data: result.recordset || [],
     });
 
-//}).catch(err => {
-//    console.error('DB Connection Failed:', err);
-//});
+  } catch (err) {
+    console.error("getUserRoleQuery failed:", err);
+
+    return res.status(500).json({
+      success: false,
+      sucValue: -1,
+      message: "Database error",
+      data: [],
+    });
+  }
+});
 
 module.exports = router;
