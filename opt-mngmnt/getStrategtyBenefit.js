@@ -13,10 +13,10 @@ router.get('/getStrategyBenefit', async (req, res) => {
     const { gameId } = req.query || {};
 
     // Validate mandatory parameters
-    if (!gameId) {
+    if (!gameId || !gameId.trim()) {
       return res.status(400).json({
         success: false,
-        code: -1,
+        sucValue: -1,
         message: "Missing Parameter",
       });
     }
@@ -25,7 +25,7 @@ router.get('/getStrategyBenefit', async (req, res) => {
     const request = new sql.Request();
 
     // Map Parameters and datatypes SP Vs frontend
-    request.input('Game_Id', sql.NVarChar(20), gameId);
+    request.input('Game_Id', sql.NVarChar(20), gameId.trim());
     request.output('SucValue', sql.Int);
     request.output('Out_Message', sql.NVarChar(200));
 
@@ -43,7 +43,7 @@ router.get('/getStrategyBenefit', async (req, res) => {
   } catch (err) {
     // DB / system error during SP execution
     console.error('SQL Error:', err);
-    res.status(500).json({ success: false, code: -1, message: 'Database error' });
+    res.status(500).json({ success: false, sucValue: -1, message: 'Database error', data: [] });
   }
 });
 
