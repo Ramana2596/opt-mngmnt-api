@@ -12,15 +12,14 @@ router.get('/getTeamProgressStatus', async (req, res) => {
     try {
         // Extract parameters from query string
         const { gameId, gameBatch, gameTeam } = req.query || {};
+        // Validate mandatory parameters
+        const batch = Number(gameBatch);
 
 console.log('Received Query:', req.query);
 console.log('gameId:', gameId);
 console.log('gameBatch:', gameBatch);
 console.log('gameTeam:', gameTeam);
 console.log('batch:', batch);
-
-        // Validate mandatory parameters
-        const batch = Number(gameBatch);
 
         if (
             !gameId?.trim() ||
