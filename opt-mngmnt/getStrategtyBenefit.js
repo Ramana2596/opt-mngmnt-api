@@ -1,19 +1,19 @@
 // getStrategyBenefit.js
-// Purpose: Fetch Key Result Indicators from Balance Sheet data
+// Purpose: Fetch Strategy Benefit data
+// Std API Format: GET , Response: Envelope , Parameter Check
 
 const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-
-// Route: Handle POST request
-router.post('/getStrategyBenefit', async (req, res) => {
+// Route: Handle GET request
+router.get('/getStrategyBenefit', async (req, res) => {
   try {
-    // Extract parameters from payload
-    const { gameId } = req.body.params || {};
+    // Extract parameters from query string
+    const { gameId } = req.query || {};
 
     // Validate mandatory parameters
-    if (!gameId ) {
+    if (!gameId) {
       return res.status(400).json({
         success: false,
         code: -1,
@@ -26,23 +26,24 @@ router.post('/getStrategyBenefit', async (req, res) => {
 
     // Map Parameters and datatypes SP Vs frontend
     request.input('Game_Id', sql.NVarChar(20), gameId);
-
+    request.output('SucValue', sql.Int);
+    request.output('Out_Message', sql.NVarChar(200));
 
     // Execute stored procedure
     const result = await request.execute('UI_Strategy_Benefit');
 
     // Extract SP return values
-    const code = result.returnValue ?? 0;
+    const sucValue = result.output.SucValue ?? -1;
     const message = result?.output?.Out_Message ?? '';
     const data = result.recordset || [];
 
-    // Successful execution response
-    res.json({ success: true, code, message, data });
+    // Return response
+    res.json({ success: sucValue === 0, sucValue, message, data });
 
   } catch (err) {
     // DB / system error during SP execution
     console.error('SQL Error:', err);
-    res.status(500).json({ success: false, code: -1, message: err.message });
+    res.status(500).json({ success: false, code: -1, message: 'Database error' });
   }
 });
 
