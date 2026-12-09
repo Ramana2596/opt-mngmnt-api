@@ -1,19 +1,23 @@
-// getUiAccessQuery.js
-// Standardized: returnValue (from @SucValue), Message, Data
+// File: getUiAccessQuery.js
+// Purpose: Fetch UI Access lookup and role mapping data
+// Std API Format :  GET, response Envelope, parameter check
 
 const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-router.post('/getUiAccessQuery', async (req, res) => {
+router.get('/getUiAccessQuery', async (req, res) => {
     try {
-        const { gameId, rlId, cmdLine } = req.body;
+        const { gameId, rlId, cmdLine } = req.query;
 
-        if (!gameId || !cmdLine) {
+        // Validate parameters
+        if (!gameId || !cmdLine ||
+            (rlId && !Number.isInteger(Number(rlId)))) {
             return res.status(400).json({
-                returnValue: 400,
-                Message: "Missing Parameters",
-                Data: []
+                success: false,
+                sucValue: 1,
+                message: "Missing or Invalid Parameters",
+                data: null
             });
         }
 
@@ -24,32 +28,28 @@ router.post('/getUiAccessQuery', async (req, res) => {
         request.input('RL_Id', sql.Int, rlId ? Number(rlId) : null);
         request.input('CMD_Line', sql.NVarChar(50), cmdLine);
 
-        // Output Parameters (ignored if not used in SP )
-        request.output('Out_Message', sql.NVarChar(200));
+        // Output Parameters
         request.output('SucValue', sql.Int);
+        request.output('Out_Message', sql.NVarChar(200));
 
         // Execute SP
         const result = await request.execute('UI_Access_Query');
 
-        // Prioritize @SucValue over standard returnValue
-        const finalReturn = (result.output?.SucValue !==
-            undefined && result.output?.SucValue !== null)
-            ? result.output.SucValue
-            : (result.returnValue ?? 0);
-
         res.json({
-            returnValue: finalReturn,
-            Message: result.output?.Out_Message || "",
-            Data: result.recordset || []
+            success: result.output.SucValue === 0,
+            sucValue: result.output.SucValue,
+            message: result.output.Out_Message || "",
+            data: result.recordset || []
         });
 
     } catch (err) {
         console.error('System Error:', err);
 
         res.status(500).json({
-            returnValue: err.number || 500,
-            Message: err.message || "Internal Server Error",
-            Data: []
+            success: false,
+            sucValue: -1,
+            message: "Database error",
+            data: null
         });
     }
 });
