@@ -48,7 +48,9 @@ router.get('/getTeamProgressStatus', async (req, res) => {
         const sucValue = result.output.SucValue ?? -1;
         const message = result.output.Out_Message ?? '';
         const data = result.recordset?.[0] ?? null;
-
+console.log('SP Output:', result.output);
+console.log('SP Return Value:', result.returnValue);
+console.log('SP Recordset:', result.recordset);
         // Return response
         res.json({
             success: sucValue === 0,
