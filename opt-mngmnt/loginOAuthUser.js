@@ -10,6 +10,13 @@ const router = express.Router();
 // Route: OAuth user authentication
 router.post('/loginOAuthUser', async (req, res) => {
     try {
+
+console.log('--- OAUTH LOGIN API ---');
+console.log('Session ID:', req.sessionID);
+console.log('Authenticated:', req.isAuthenticated?.());
+console.log('User Email:', req.user?.User_Email);
+
+
         // Verify Passport session - function and if user is authenticated
         if (!req.isAuthenticated || !req.isAuthenticated()) {
             return res.status(401).send('Unauthorized');
