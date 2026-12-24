@@ -5,18 +5,17 @@ const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-
 // Route: Handle POST request 
 router.post('/updateSimulationPlay', async (req, res) => {
   try {
     // Extract parameters from payload
-    const { gameId, gameBatch, gameTeam, currentStage, currentPeriod, cmdLine } = req.body;
+    const { gameId, gameBatch, gameTeam, cmdLine } = req.body;
 
     // Validate mandatory parameters
-    if (!gameId || !gameBatch || !gameTeam) {
+    if (!gameId || !gameBatch || !gameTeam || !cmdLine) {
       return res.status(400).json({
         success: false,
-        code: -1,
+        code: 1,
         message: "Missing Parameter",
       });
     }
@@ -28,7 +27,7 @@ router.post('/updateSimulationPlay', async (req, res) => {
     request.input('Game_Id', sql.NVarChar(20), gameId);
     request.input('Game_Batch', sql.Int, Number(gameBatch));
     request.input('Game_Team', sql.NVarChar(10), gameTeam);
-    request.input('CMD_Line', sql.NVarChar, req?.body?.cmdLine || null);
+    request.input('CMD_Line', sql.NVarChar(50), req?.body?.cmdLine || null);
 
     // --- Define Output Parameter ---
     request.output('SucValue', sql.Int);
@@ -38,17 +37,17 @@ router.post('/updateSimulationPlay', async (req, res) => {
     const result = await request.execute('UI_Simulation_Centre');
 
     // Extract SP return values
-    const returnValue = result.output?.SucValue ?? -1;
+    const sucValue = result.output?.SucValue ?? -1;
     const message = result?.output?.Out_Message ?? '';
     const data = result.recordset || [];
 
     // Execution response
-    res.json({ returnValue, message, data });
+    res.json({ sucValue, message, data });
 
   } catch (err) {
     // DB / system error during SP execution
     console.error('SQL Error:', err);
-    res.status(500).json({ returnValue: -1, message: err.message });
+    res.status(500).json({ sucValue: -1, message: 'Database error' });
   }
 });
 
