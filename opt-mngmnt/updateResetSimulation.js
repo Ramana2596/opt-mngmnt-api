@@ -1,53 +1,71 @@
 // updateResetSimulation.js
-// Purpose: Executes SP: Sim_Clean_Table for database cleanup
+// Purpose: Executes SP: Sim_Clean_Table_Team for simulation database cleanup
+
 const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-// Route: Handle POST request to reset simulation data
+// Route: Reset simulation data
 router.post('/updateResetSimulation', async (req, res) => {
   try {
-    // Extraction: Pull parameters from the request payload
+    // Extract parameters
     const { gameId, gameBatch, gameTeam } = req.body;
 
-    // Validation: Ensure all mandatory parameters are present
-    if (!gameId || !gameBatch || !gameTeam) {
+    // Validate parameters
+    if (!gameId || !gameBatch || !gameTeam || !Number.isInteger(Number(gameBatch))) {
       return res.status(400).json({
         success: false,
-        code: -1,
-        message: "Missing Parameter",
+        sucValue: 1,
+        message: 'Invalid or missing parameters',
+        data: []
       });
     }
 
-    // Request: Initialize a new SQL command
+    // Initialize SQL request
     const request = new sql.Request();
 
-    // Mapping: Link Frontend variables to SQL SP parameters
+    // Map API parameters to SP parameters
     request.input('Game_Id', sql.NVarChar(20), gameId);
     request.input('Game_Batch', sql.Int, Number(gameBatch));
     request.input('Game_Team', sql.NVarChar(10), gameTeam);
 
-  // --- Define Output Parameter ---
+    // Define output parameters
     request.output('SucValue', sql.Int);
     request.output('Out_Message', sql.NVarChar(200));
 
-    // Execution: Run the stored procedure on the database
+    // Execute stored procedure
     const result = await request.execute('Sim_Clean_Table_Team');
 
-    // Response
-    const returnValue = result.returnValue ?? 0;
-    const message = returnValue === 0 ?
-      "Simulation Reset successful !" :
-      "Reset failed at database level !";
-    const data = result.recordset || [];
+    // Prepare response using SP output
+    const sucValue = result.output.SucValue;
+    const message = result.output.Out_Message || 'DB Error. Please contact administrator.';
 
-    // Response: Send execution status and data back to caller
-    res.json({ returnValue, message, data });
+    // Log database error
+    if (sucValue === -1) {
+      console.error('DB Error: updateResetSimulation', {
+        gameId,
+        gameBatch,
+        gameTeam
+      });
+    }
+
+    res.json({
+      success: sucValue === 0,
+      sucValue,
+      message,
+      data: result.recordset || []
+    });
 
   } catch (err) {
-    // Error: Handle SQL or System failures during execution
-    console.error('SQL Error:', err);
-    res.status(500).json({ returnValue: -1, message: "System error: " + err.message });
+    // Handle unexpected backend or database errors
+    console.error('Network Error: updateResetSimulation:', err);
+
+    res.status(500).json({
+      success: false,
+      sucValue: -1,
+      message: 'Network error. Please contact administrator.',
+      data: []
+    });
   }
 });
 
