@@ -1,4 +1,4 @@
-// Path: opt-mngmnt/updateUiAccessBulk.js
+// File: updateUiAccessBulk.js
 // Purpose    : Bulk update UiAccess using [UI_UI_Access_Bulk] SP
 // Input      : rows (array of ui access rows), Approved_By
 
@@ -70,14 +70,13 @@ router.post('/updateUiAccessBulk', async (req, res) => {
         const result = await request.execute('UI_Access_Bulk');
 
         // ---- Extract SP return values ----
+        const sucValue = result.output?.SucValue ?? -1;
         const message = result.output?.Out_Message || 'No message returned.';
-        const returnValue =
-            result.output?.SucValue ?? result.returnValue ?? -1;
 
         // ---- Standard JSON Response ----
         res.json({
-            success: returnValue === 0,
-            returnValue,
+            success: sucValue === 0,
+            sucValue,
             message
         });
 
@@ -87,9 +86,8 @@ router.post('/updateUiAccessBulk', async (req, res) => {
         // ---- Standard error response ----
         res.status(500).json({
             success: false,
-            returnValue: -1,
-            message: 'Internal server error',
-            error: err.message
+            sucValue: -1,
+            message: 'Internal server error'
         });
     }
 });
