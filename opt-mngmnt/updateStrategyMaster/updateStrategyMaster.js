@@ -6,7 +6,7 @@ const express = require('express');
 const sql = require('mssql');
 const router = express.Router();
 
-const COMMANDS = ['Add_Strategy', 'Update_Strategy', 'Delete_Strategy'];
+const COMMANDS = ['Add_Strategy', 'Update_Strategy'];
 
 router.post('/updateStrategyMaster', async (req, res) => {
     const { cmdLine, strategyMasterArray, createdBy } = req.body || {};
@@ -45,6 +45,8 @@ router.post('/updateStrategyMaster', async (req, res) => {
                     .input('Usage_Status', sql.NVarChar(10), null)
                     .input('Cost_Type', sql.NVarChar(20), row?.costType || null)
                     .input('Mutual_X_Group', sql.NVarChar(2), row?.mutualGroup?.trim() || null)
+                    .input('Is_Active', sql.Bit, row?.isActive ?? null)
+                    .input('Is_Capital', sql.Bit, row?.isCapital ?? null)
                     .input('Created_by', sql.Int, userId)
                     .input('CMD_Line', sql.NVarChar(50), cmdLine)
                     .output('SucValue', sql.Int)
